@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Dashboard</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #f8f9fa;
+            padding: 20px;
+        }
+        .chart-container {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .pie-charts-row {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+        }
+        .pie-chart {
+            width: 48%;
+            min-width: 300px;
+            margin-bottom: 20px;
+        }
+        h1, h3 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .table-responsive {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <nav class="navbar navbar-expand-lg navbar-light bg-light mb-4">
+            <a class="navbar-brand" href="/">MBTI Project</a>
+            <div class="collapse navbar-collapse">
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">Predictor</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/quiz">Quiz</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="/dashboard">Dashboard <span class="sr-only">(current)</span></a>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+
+        <h1>Quiz Results Dashboard</h1>
+
+        {% if not results_exist %}
+            <div class="alert alert-warning text-center" role="alert">
+                No quiz results found. Take the quiz to see data here!
+            </div>
+        {% else %}
+            <h3>Dichotomy Breakdown</h3>
+            <div class="pie-charts-row">
+                <div class="chart-container pie-chart">
+                    <canvas id="eiChart"></canvas>
+                </div>
+                <div class="chart-container pie-chart">
+                    <canvas id="nsChart"></canvas>
+                </div>
+                <div class="chart-container pie-chart">
+                    <canvas id="ftChart"></canvas>
+                </div>
+                <div class="chart-container pie-chart">
+                    <canvas id="jpChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <h3>Overall MBTI Type Distribution</h3>
+                <canvas id="mbtiDistributionChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h3>Recent Submissions</h3>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead class="thead-dark">
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>MBTI Type</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for submission in recent_submissions %}
+                            <tr>
+                                <td>{{ submission.name }}</td>
+                                <td>{{ submission.email }}</td>
+                                <td><a href="/profile/{{ submission.mbti }}">{{ submission.mbti }}</a></td>
+                                <td>{{ submission.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if results_exist %}
+    <script>
+        // Data from Flask
+        const mbtiCounts = {{ mbti_counts | tojson }};
+        const eiCounts = {{ ei_counts | tojson }};
+        const nsCounts = {{ ns_counts | tojson }};
+        const ftCounts = {{ ft_counts | tojson }};
+        const jpCounts = {{ jp_counts | tojson }};
+
+        // 1. MBTI Distribution Bar Chart
+        const mbtiCtx = document.getElementById('mbtiDistributionChart').getContext('2d');
+        new Chart(mbtiCtx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(mbtiCounts),
+                datasets: [{
+                    label: 'Number of Users',
+                    data: Object.values(mbtiCounts),
+                    backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    }
+                },
+                responsive: true
+            }
+        });
+
+        // Function to create a pie chart
+        function createPieChart(canvasId, chartData, chartTitle) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(chartData),
+                    datasets: [{
+                        data: Object.values(chartData),
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.6)',
+                            'rgba(75, 192, 192, 0.6)',
+                        ],
+                        borderColor: [
+                            'rgba(255, 99, 132, 1)',
+                            'rgba(75, 192, 192, 1)',
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: true, text: chartTitle }
+                    }
+                }
+            });
+        }
+
+        // 2. Create Dichotomy Pie Charts
+        createPieChart('eiChart', eiCounts, 'Extraversion (E) vs. Introversion (I)');
+        createPieChart('nsChart', nsCounts, 'Intuition (N) vs. Sensing (S)');
+        createPieChart('ftChart', ftCounts, 'Feeling (F) vs. Thinking (T)');
+        createPieChart('jpChart', jpCounts, 'Judging (J) vs. Perceiving (P)');
+
+    </script>
+    {% endif %}
+</body>
+</html>
